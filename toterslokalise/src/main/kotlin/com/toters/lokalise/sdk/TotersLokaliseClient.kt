@@ -12,6 +12,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 public data class TotersLokaliseConfiguration(
   val baseUrl: URL,
@@ -42,6 +45,7 @@ public class TotersLokaliseClient(private val configuration: TotersLokaliseConfi
   private val refreshMutex = Mutex()
   private val stateLock = Any()
   private val json = Json { ignoreUnknownKeys = false }
+  private val lenientJson = Json { ignoreUnknownKeys = true }
   private var activeLocale: String = canonicalLocale(configuration.locale)
   private var state: CacheEnvelope? = null
 
@@ -63,6 +67,12 @@ public class TotersLokaliseClient(private val configuration: TotersLokaliseConfi
       )
       if (manifestResponse.status == HttpURLConnection.HTTP_NOT_MODIFIED) {
         return@withLock RefreshResult.Unchanged(previous?.manifest?.release)
+      }
+      if (isOtaDisabled(manifestResponse)) {
+        // Turned off on purpose: forget the saved release so the app shows its bundled text.
+        runCatching { configuration.cache.remove(cacheKey(locale)) }
+        synchronized(stateLock) { if (activeLocale == locale) state = null }
+        return@withLock RefreshResult.Disabled
       }
       requireSuccess(manifestResponse, "manifest")
       val manifest = decode<OtaManifest>(manifestResponse.body)
@@ -265,6 +275,14 @@ public class TotersLokaliseClient(private val configuration: TotersLokaliseConfi
   private fun requestHeaders(etag: String?): Map<String, String> = buildMap {
     put("Authorization", "Bearer ${configuration.token}")
     etag?.let { put("If-None-Match", it) }
+  }
+
+  private fun isOtaDisabled(response: OtaHttpResponse): Boolean {
+    if (response.status != HttpURLConnection.HTTP_GONE) return false
+    return runCatching {
+      lenientJson.parseToJsonElement(response.body.decodeToString())
+        .jsonObject["code"]?.jsonPrimitive?.contentOrNull == OTA_DISABLED_CODE
+    }.getOrDefault(false)
   }
 
   private fun requireSuccess(response: OtaHttpResponse, resource: String) {

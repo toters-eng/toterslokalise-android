@@ -85,6 +85,11 @@ performs network or disk I/O.
 
 The client verifies scope, protocol, origin, byte size, and SHA-256 before an
 atomic cache replacement. Failures preserve last-known-good OTA content and
-bundled resources. The runnable `:sample` module is a configuration-driven Compose
+bundled resources. When the project turns OTA off in Lingo Rider, the server
+answers HTTP 410 with code `ota_disabled`; `refresh()` then returns
+`RefreshResult.Disabled`, removes the saved release for that locale, and lookups
+use the bundled text until OTA is turned on and a later refresh downloads a
+release. Custom `PersistentCacheAdapter`s can override `remove(key)`; the default
+saves an empty value instead. The runnable `:sample` module is a configuration-driven Compose
 demo with release status, supported-locale switching, search, namespace filtering,
 explicit refresh, `LazyColumn` rendering, and RTL support.
