@@ -40,6 +40,27 @@ Write the files to `src/main/assets/toterslokalise`, then:
 val bundled = ExportedBundledTranslations.fromAssets(context.assets, "toterslokalise")
 ```
 
+### Apps that read `strings.xml` (`R.string`)
+
+For an app whose text lives in `strings.xml` exported from Lingo Rider, `androidString()`
+returns a key's release text exactly as `Resources.getString()` would return it from the
+export: `%s` / `%1$s` / `%d` placeholders, `&amp;` decoded, and the Android resource name
+(`status_0`) accepted as the key. Put it in front of the app's own resources (a `Resources`
+wrapper), passing the bundled text as `formatOf`:
+
+```kotlin
+val bundledText = resources.getString(id)
+val text = client.androidString(
+  key = resources.getResourceEntryName(id),
+  namespaces = listOf("default", "Common"),
+  formatOf = bundledText,
+) ?: bundledText
+```
+
+With `formatOf`, release text that reads an argument the app does not pass, or reads it
+as another kind (`%d` where the app passes `%s`), returns `null`, so `String.format()`
+never throws. Plurals: `androidQuantityString(key, namespaces, quantity = "few", formatOf)`.
+
 ## Releasing
 
 Releases are plain semantic-version git tags (`1.0.1`, no `v`). Merge to `main`,
@@ -50,9 +71,15 @@ git tag 1.0.1
 git push origin 1.0.1
 ```
 
-The Release workflow runs the unit tests on the tag, creates the GitHub release
-and asks JitPack to build the tag, so the version is ready before an app needs
+The Release workflow runs the API check and the unit tests on the tag, creates the GitHub
+release and asks JitPack to build the tag, so the version is ready before an app needs
 it.
+
+Every app pins a version, so a release must never break one that upgrades. The public API
+is recorded in `toterslokalise/api/toterslokalise.api`, and `apiCheck` (in CI and on every
+release) fails when it changes. Adding API is a minor release: run
+`./gradlew :toterslokalise:apiDump` and commit the file. Changing or removing anything in it
+breaks the apps that call it: don't, unless it is a major release agreed with every app.
 
 Create one long-lived client:
 

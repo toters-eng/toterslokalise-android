@@ -15,4 +15,4 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew :toterslokalise:testDebugUnitTest :toterslokalise:assembleRelease
+      - run: ./gradlew :toterslokalise:apiCheck :toterslokalise:testDebugUnitTest :toterslokalise:assembleRelease

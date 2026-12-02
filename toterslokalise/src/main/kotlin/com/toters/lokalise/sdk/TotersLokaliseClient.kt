@@ -52,6 +52,22 @@ public class TotersLokaliseClient(private val configuration: TotersLokaliseConfi
   public val currentLocale: String get() = synchronized(stateLock) { activeLocale }
   public val currentRelease: Int? get() = synchronized(stateLock) { state?.manifest?.release }
 
+  // androidString() results for the release in `state`; cleared when the release changes.
+  private var androidStringsArtifact: OtaArtifact? = null
+  private val androidStrings = HashMap<String, String?>()
+
+  /** [resolve]'s answer for the current release, remembered under [cacheKey] until the release changes. */
+  internal fun cachedForRelease(cacheKey: String, resolve: (OtaArtifact) -> String?): String? =
+    synchronized(stateLock) {
+      val artifact = state?.artifact ?: return null
+      if (androidStringsArtifact !== artifact) {
+        androidStrings.clear()
+        androidStringsArtifact = artifact
+      }
+      if (androidStrings.containsKey(cacheKey)) return androidStrings[cacheKey]
+      resolve(artifact).also { androidStrings[cacheKey] = it }
+    }
+
   public suspend fun initialize(): RefreshResult {
     loadCache(currentLocale)
     return if (configuration.refreshOnInitialize) refresh()
