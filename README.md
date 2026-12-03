@@ -18,10 +18,10 @@ dependencyResolutionManagement {
 }
 ```
 
-Module `build.gradle.kts` (use the release tag, e.g. `1.3.0`):
+Module `build.gradle.kts` (use the release tag, e.g. `1.4.0`):
 
 ```kotlin
-implementation("com.github.toters-eng:toterslokalise-android:1.3.0")
+implementation("com.github.toters-eng:toterslokalise-android:1.4.0")
 ```
 
 Build status and logs: `https://jitpack.io/#toters-eng/toterslokalise-android`.
